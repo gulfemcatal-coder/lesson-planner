@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Weekly Lesson Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: The application is designed as a task-oriented tool, departing from the linear structure of the source document. A tab-based navigation system allows the user to focus on one day at a time or view the weekly overview, which is a more efficient workflow for planning than a long scrolling page. This interactive form structure was chosen because the source material is a template intended for user input, making a data entry interface the most logical and usable application type. Key interactions include tab switching to display different daily plans, text entry into form fields, and utility actions like printing or clearing the form. -->
+    <!-- Visualization & Content Choices: The source report is a template for text-based planning, containing no quantitative data. Therefore, traditional data visualizations like charts or graphs are not applicable or useful. The primary goal is to organize and input textual information. The chosen presentation method is a structured, interactive form with clear sections and input fields (textareas), which is the most effective way to "visualize" a planning template. Interaction is provided through tab navigation to switch between days and buttons for actions like printing. This approach directly supports the user's goal of creating a lesson plan. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfbf8;
+            color: #4a4a4a;
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-button.active {
+            border-bottom-color: #d5a021;
+            color: #d5a021;
+        }
+        textarea {
+            transition: all 0.3s ease;
+            background-color: #fff;
+            border: 1px solid #e2e8f0;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #d5a021;
+            box-shadow: 0 0 0 2px rgba(213, 160, 33, 0.2);
+        }
+        .action-button {
+            transition: all 0.3s ease;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #d5a021;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .message-box {
+            position: fixed;
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            font-weight: 500;
+            display: none;
+            text-align: center;
+        }
+        .message-box.show {
+            display: block;
+        }
+        .message-box.error {
+            background-color: #fef2f2;
+            color: #ef4444;
+            border: 1px solid #fecaca;
+        }
+        .message-box.success {
+            background-color: #f0fdf4;
+            color: #22c55e;
+            border: 1px solid #dcfce7;
+        }
+        @media print {
+            .no-print {
+                display: none;
+            }
+            main {
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                border: none;
+            }
+            .printable-section {
+                display: block !important;
+                page-break-inside: avoid;
+            }
+            .page-break {
+                page-break-after: always;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="message-box" class="message-box"></div>
+
+    <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 my-8 bg-white rounded-2xl shadow-lg border border-gray-100">
+
+        <header class="text-center mb-8 no-print">
+            <h1 class="text-4xl font-bold text-gray-800">Weekly Lesson Planner</h1>
+            <p class="mt-2 text-lg text-gray-600">A dynamic and reusable template to structure your weekly lessons.</p>
+        </header>
+
+        <section id="plan-details" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 no-print">
+            <div>
+                <label for="subject" class="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                <input type="text" id="subject" placeholder="e.g., Grade 10 History" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+            <div>
+                <label for="grade-level" class="block text-sm font-medium text-gray-700 mb-1">Grade Level</label>
+                <input type="text" id="grade-level" placeholder="e.g., 10th Grade" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+            <div>
+                <label for="week-of" class="block text-sm font-medium text-gray-700 mb-1">Week of</label>
+                <input type="date" id="week-of" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-amber-500 focus:border-amber-500">
+            </div>
+        </section>
+
+        <nav class="flex flex-wrap justify-center border-b border-gray-200 mb-8 no-print">
+            <button data-view="overview" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600">Overview</button>
+            <button data-view="monday" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600 active">Monday</button>
+            <button data-view="tuesday" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600">Tuesday</button>
+            <button data-view="wednesday" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600">Wednesday</button>
+            <button data-view="thursday" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600">Thursday</button>
+            <button data-view="friday" class="nav-button px-4 py-3 font-semibold text-gray-600 hover:text-amber-600">Friday</button>
+        </nav>
+
+        <div id="planner-content">
+            <!-- Content sections will be dynamically shown here -->
+        </div>
+
+        <footer class="mt-10 flex justify-center gap-4 no-print">
+            <button id="print-button" class="action-button bg-amber-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500">Print Plan</button>
+            <button id="clear-button" class="action-button bg-gray-200 text-gray-700 font-bold py-2 px-6 rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">Clear Form</button>
+        </footer>
+    </main>
+
+    <script>
+        const API_KEY = "";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+        const activityLabels = ['warm-up', 'direct-instruction', 'guided-practice', 'independent-practice', 'wrap-up'];
+        const messageBox = document.getElementById('message-box');
+
+        function showMessage(text, type = 'success') {
+            messageBox.textContent = text;
+            messageBox.className = `message-box show ${type}`;
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 3000);
+        }
+
+        async function generateActivities(day) {
+            const subject = document.getElementById('subject').value;
+            const gradeLevel = document.getElementById('grade-level').value;
+            const weeklyObjectives = document.querySelector('#planner-content [data-view="overview"] textarea').value;
+            const dailyObjectives = document.querySelector(`#planner-content [data-day="${day}"] [placeholder="List specific, measurable objectives for today's lesson."`).value;
+            
+            if (!subject || !gradeLevel || !weeklyObjectives || !dailyObjectives) {
+                showMessage('Please fill in Subject, Grade Level, Weekly Objectives, and Daily Objectives first.', 'error');
+                return;
+            }
+
+            const generateButton = document.querySelector(`[data-day="${day}"] .generate-activities`);
+            const loadingSpinner = document.querySelector(`[data-day="${day}"] .loading-spinner`);
+
+            generateButton.disabled = true;
+            generateButton.innerHTML = '';
+            loadingSpinner.classList.remove('hidden');
+
+            const systemPrompt = "You are a professional teacher and curriculum designer. Your task is to generate a comprehensive list of daily lesson plan activities. Respond ONLY with a JSON object. Do not include any other text, explanations, or markdown outside of the JSON. The JSON should be a single object with keys for each activity type.";
+
+            const userPrompt = `Generate a lesson plan for a ${subject} class for ${gradeLevel}. The weekly objectives are: "${weeklyObjectives}". For the daily lesson, the objectives are: "${dailyObjectives}". Generate a warm-up, direct instruction, guided practice, independent practice, and a wrap-up/exit ticket.`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "warm_up": { "type": "STRING" },
+                            "direct_instruction": { "type": "STRING" },
+                            "guided_practice": { "type": "STRING" },
+                            "independent_practice": { "type": "STRING" },
+                            "wrap_up": { "type": "STRING" }
+                        },
+                        "propertyOrdering": ["warm_up", "direct_instruction", "guided_practice", "independent_practice", "wrap_up"]
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API call failed with status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) {
+                    throw new Error("API response was missing expected content.");
+                }
+
+                const activities = JSON.parse(jsonText);
+                
+                const activityTextareas = document.querySelectorAll(`#planner-content [data-day="${day}"] .activity-textarea`);
+                activityTextareas[0].value = activities.warm_up || '';
+                activityTextareas[1].value = activities.direct_instruction || '';
+                activityTextareas[2].value = activities.guided_practice || '';
+                activityTextareas[3].value = activities.independent_practice || '';
+                activityTextareas[4].value = activities.wrap_up || '';
+
+                showMessage('Lesson plan activities generated successfully!');
+            } catch (error) {
+                console.error("Error generating activities:", error);
+                showMessage('Failed to generate activities. Please try again.', 'error');
+            } finally {
+                generateButton.disabled = false;
+                generateButton.innerHTML = '✨ Generate Activities';
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const views = {
+                overview: `
+                    <div data-view="overview" class="printable-section p-2">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Weekly Overview & Reflection</h2>
+                        <div class="space-y-6">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Weekly Learning Objectives</h3>
+                                <p class="text-sm text-gray-500 mb-2">By the end of this week, students will be able to...</p>
+                                <textarea class="w-full h-32 p-3 rounded-md" placeholder="• Understand the principles of cellular respiration.&#10;• Write a five-paragraph persuasive essay.&#10;• Solve two-step equations."></textarea>
+                            </div>
+                             <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Notes & Reflection</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
+                                    <textarea class="w-full h-24 p-3 rounded-md" placeholder="What went well?"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md" placeholder="What needs improvement?"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md" placeholder="Adjustments for next time..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`,
+                monday: createDayView('Monday'),
+                tuesday: createDayView('Tuesday'),
+                wednesday: createDayView('Wednesday'),
+                thursday: createDayView('Thursday'),
+                friday: createDayView('Friday'),
+            };
+
+            function createDayView(day) {
+                const dayLower = day.toLowerCase();
+                return `
+                    <div data-day="${dayLower}" class="printable-section p-2">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">${day}'s Plan</h2>
+                        <div class="space-y-6">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Daily Objectives</h3>
+                                <textarea class="w-full h-20 p-3 rounded-md" placeholder="List specific, measurable objectives for today's lesson."></textarea>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Materials</h3>
+                                <textarea class="w-full h-20 p-3 rounded-md" placeholder="List all necessary materials, e.g., textbooks, worksheets, projectors."></textarea>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Activities</h3>
+                                <div class="flex items-center gap-4 mb-2">
+                                    <button onclick="generateActivities('${dayLower}')" class="generate-activities flex items-center gap-2 bg-amber-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-amber-700">
+                                        ✨ Generate Activities
+                                    </button>
+                                    <div class="loading-spinner hidden"></div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mt-2">
+                                    <textarea class="w-full h-24 p-3 rounded-md activity-textarea" placeholder="Warm-up / Bell Ringer (5 min)"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md activity-textarea" placeholder="Direct Instruction (Mini-lesson)"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md activity-textarea" placeholder="Guided Practice"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md activity-textarea" placeholder="Independent Practice"></textarea>
+                                    <textarea class="w-full h-24 p-3 rounded-md activity-textarea" placeholder="Wrap-up / Exit Ticket"></textarea>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-700">Homework</h3>
+                                <textarea class="w-full h-20 p-3 rounded-md" placeholder="Describe the homework assignment."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            const contentContainer = document.getElementById('planner-content');
+            const navButtons = document.querySelectorAll('.nav-button');
+            let currentView = 'monday';
+
+            function renderView() {
+                let allContent = '';
+                if (window.matchMedia('print').matches) {
+                     const printOrder = ['overview', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+                     allContent = printOrder.map(view => `<div class="page-break">${views[view]}</div>`).join('');
+                } else {
+                    allContent = views[currentView];
+                }
+                contentContainer.innerHTML = allContent;
+                
+                navButtons.forEach(button => {
+                    button.classList.toggle('active', button.dataset.view === currentView);
+                });
+            }
+
+            navButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    currentView = button.dataset.view;
+                    renderView();
+                });
+            });
+            
+            document.getElementById('print-button').addEventListener('click', () => {
+                const subject = document.getElementById('subject').value || 'N/A';
+                const grade = document.getElementById('grade-level').value || 'N/A';
+                const week = document.getElementById('week-of').value || 'N/A';
+                
+                const originalTitle = document.title;
+                document.title = `Lesson Plan - ${subject} - Week of ${week}`;
+                
+                const printHeader = document.createElement('div');
+                printHeader.innerHTML = `
+                    <div class="p-2 mb-4 text-center">
+                        <h1 class="text-3xl font-bold">${subject} - Grade ${grade}</h1>
+                        <p class="text-xl">Week of: ${week}</p>
+                    </div>
+                `;
+                contentContainer.prepend(printHeader);
+
+                window.print();
+                
+                document.title = originalTitle;
+                printHeader.remove();
+            });
+            
+            document.getElementById('clear-button').addEventListener('click', () => {
+                const result = confirm('Are you sure you want to clear the entire lesson plan? This cannot be undone.');
+                if (result) {
+                    document.querySelectorAll('input, textarea').forEach(el => el.value = '');
+                }
+            });
+
+            renderView();
+        });
+    </script>
+
+</body>
+</html>
